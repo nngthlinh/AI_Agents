@@ -1,0 +1,40 @@
+# Private data & runtime outputs (SPEC.md Section 8 — NEVER commit to public GitHub)
+Profile/
+output/
+applications/
+checkpoints/
+state/
+backups/
+application_data/
+approval_ledger*.json
+profile_summary*.json
+sources_seeds.json
+case_catalog.json
+*.xlsx
+*.xls
+
+# Secrets & credentials
+.env
+.env.*
+*.key
+*.pem
+*secret*
+*credentials*
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

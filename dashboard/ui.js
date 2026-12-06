@@ -1,0 +1,87 @@
+import {state,visibleJobs,roleGroup,draftFor,hasDraft} from './state.js';
+import {icon} from './icons.js';
+import {renderAgent} from './agent.js';
+export const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export const dateLabel=value=>value?new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Brussels'}).format(new Date(value.length===10?value+'T12:00:00Z':value)):'Không nêu ngày';
+function url(value){try{const u=new URL(value);return ['https:','http:','mailto:'].includes(u.protocol)?esc(u.href):'#';}catch{return '#';}}
+function initial(name){return name.replace(/University of |National University of /gi,'').split(/[\s—-]+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();}
+function brandClass(name){return ['teal','blue','clay','violet'][Array.from(name).reduce((a,c)=>a+c.charCodeAt(0),0)%4];}
+function deadline(job){
+ if(!job.deadline)return {label:'Không nêu hạn cố định',cls:'',days:null};
+ const days=Math.round((new Date(job.deadline+'T12:00:00Z')-new Date(state.data.today+'T12:00:00Z'))/86400000);
+ return {label:days<0?'Đã qua hạn':days===0?'Hạn hôm nay':days<=7?`Còn ${days} ngày`:`Hạn ${dateLabel(job.deadline).slice(0,5)}`,cls:days<0?'expired':days<=7?'urgent':'',days};
+}
+const availabilityLabels={ADVERTISED_OPEN:'Đang đăng tuyển',OPEN_UNTIL_FILLED:'Tuyển đến khi đủ người',STALE:'Cần kiểm tra lại',CLOSED:'Đã đóng / hết hạn',CONFLICT:'Nguồn mâu thuẫn',UNKNOWN:'Chưa xác minh nguồn',HISTORICAL:'Dữ liệu lịch sử'};
+const decisionClass=value=>value==='Quan tâm'?'positive':value==='Bỏ qua'?'muted':'amber';
+export const views={agent:['Nhiệm vụ & hồ sơ','Xem bộ hồ sơ, log tranh luận Writer–Reviewer và link nộp đã đồng bộ'],shortlist:['Shortlist của bạn','Những cơ hội được expert chọn từ All_Jobs cùng lý do cân nhắc.'],all:['All_Jobs (Tất cả cơ hội)','Toàn bộ vị trí đã thu thập, gồm Shortlist, dự phòng, đã đóng và Low_Match.'],low_match:['Low_Match (0–15%)','Các vị trí có điểm phù hợp 0–15% được lọc từ All_Jobs.'],interested:['Cơ hội bạn quan tâm','Những lựa chọn do chính bạn đánh dấu, sẵn sàng cho bước tiếp theo.'],tracking:['Theo dõi ứng tuyển','Từ chuẩn bị hồ sơ đến kết quả — cập nhật tiến trình theo cách của bạn.'],activity:['Hoạt động & chi phí','Ngày kiểm tra nguồn, các lần cập nhật và lịch sử lựa chọn của bạn.']};
+export function renderNavigation(){
+ const stats=state.data.stats;
+ document.getElementById('navigation').innerHTML=[['agent','spark','Nhiệm vụ & hồ sơ',null],['shortlist','spark','Shortlist',stats.shortlist],['all','grid','All_Jobs',stats.total],['low_match','grid','Low_Match (0–15%)',stats.low_match??0],['interested','heart','Quan tâm',stats.interested],['tracking','briefcase','Theo dõi ứng tuyển',stats.tracking],['activity','clock','Hoạt động & chi phí',null]].map(([key,i,label,count])=>`<button class="nav-item ${state.view===key?'active':''}" data-nav="${key}" ${state.view===key?'aria-current="page"':''}>${icon(i)}<span>${label}</span>${count!==null?`<span class="nav-count">${count}</span>`:''}</button>`).join('');
+ document.getElementById('breadcrumb-current').textContent=views[state.view][0];
+ document.getElementById('page-title').textContent=views[state.view][0];
+ document.getElementById('page-description').textContent=views[state.view][1];
+ document.getElementById('page-eyebrow').textContent=state.view==='activity'?'MINH BẠCH TRONG TỪNG BƯỚC':'TỪ CV ĐẾN CƠ HỘI PHÙ HỢP';
+ document.getElementById('snapshot').innerHTML=`${icon('calendar')}<div>Đợt tìm kiếm gần nhất<strong>${dateLabel(state.data.source_review_date)}</strong></div>`;
+}
+export function renderOverview(){
+ const s=state.data.stats;
+ const metrics=[['spark',s.shortlist,'Cơ hội trong shortlist','Có đối chiếu CV & JD','green'],['globe',s.countries,'Quốc gia','Trong shortlist hiện tại','blue'],['heart',s.interested,'Bạn quan tâm','Lựa chọn của riêng bạn','violet'],['briefcase',s.tracking,'Đang theo dõi','Có trạng thái ứng tuyển','clay']];
+ document.getElementById('overview').innerHTML=metrics.map(([i,n,label,sub,color])=>`<div class="metric"><div><span class="metric-label">${label}</span><div class="metric-value">${n}<small>${sub}</small></div></div><span class="metric-icon ${color}">${icon(i)}</span></div>`).join('');
+}
+export function renderFilters(){
+ const fill=(id,values,all,current)=>{const e=document.getElementById(id);e.innerHTML=`<option value="">${all}</option>`+values.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');e.value=current;};
+ fill('country-filter',[...new Set(state.data.jobs.map(j=>j.country))].filter(Boolean).sort(),'Mọi quốc gia',state.country);
+ fill('type-filter',[...new Set(state.data.jobs.map(roleGroup))].sort(),'Mọi loại cơ hội',state.type);
+ document.getElementById('search').value=state.search;
+ document.getElementById('track-filter').value=state.track;
+ document.getElementById('sort').value=state.sort;
+}
+function card(job){
+ const due=deadline(job),selected=state.selected===job.job_uid;
+ const scoreLabel=job.fit_score!==null&&job.fit_score!==undefined?`${job.fit_score}%`:'Chưa chấm';
+ const badge=job.in_shortlist?`Shortlist · ${scoreLabel}`:job.in_low_match?`Low_Match · ${scoreLabel}`:scoreLabel;
+ return `<button type="button" class="job-card ${selected?'selected':''}" data-job="${esc(job.job_uid)}" aria-pressed="${selected}"><div class="card-top"><span class="employer-logo ${brandClass(job.employer)}">${esc(initial(job.employer))}</span><span class="employer-name">${esc(job.employer)}</span><span class="priority ${job.in_shortlist?'':'secondary'}">${esc(badge)}</span></div><h2>${esc(job.title)}</h2><div class="job-meta"><span>${icon('pin')}${esc(job.country)}</span><span class="meta-dot">·</span><span>${esc(roleGroup(job))}</span>${job.professor_or_group?`<span class="meta-dot">·</span><span>${esc(job.professor_or_group)}</span>`:''}</div><p class="fit-preview">${esc(job.fit_reason)}</p><div class="card-bottom"><div class="tags">${(job.tracks||[]).map(t=>`<span class="tag ${t==='AI_RESEARCH'?'research':''}">${t==='AI_RESEARCH'?'AI / Research':esc(t)}</span>`).join('')}${job.package_status&&job.package_status!=='Chưa tạo'?`<span class="tag positive">${esc(job.package_status)}</span>`:''}${job.decision?`<span class="tag ${decisionClass(job.decision)}">${esc(job.decision)}</span>`:''}${job.application_status&&job.application_status!=='Chưa ứng tuyển'?`<span class="tag positive">${esc(job.application_status)}</span>`:''}</div><span class="deadline ${due.cls}">${icon('clock')}${due.label}</span></div>${['CLOSED','STALE','UNKNOWN','CONFLICT'].includes(job.current_availability)?`<div class="source-warning">${icon('info')}${availabilityLabels[job.current_availability]}</div>`:''}</button>`;
+}
+export function renderList(){
+ const jobs=visibleJobs(),filters=!!(state.search||state.country||state.track||state.type);
+ if(!jobs.some(j=>j.job_uid===state.selected))state.selected=jobs[0]?.job_uid||null;
+ document.getElementById('result-count').textContent=`${jobs.length} cơ hội`;
+ document.getElementById('result-caption').textContent=state.view==='shortlist'?' · Đề xuất từ bằng chứng CV':'';
+ document.getElementById('clear-filters').hidden=!filters;
+ document.getElementById('job-list').innerHTML=jobs.length?jobs.map(card).join(''):`<div class="empty-state"><span class="empty-icon">${icon(filters?'search':state.view==='interested'?'heart':'briefcase')}</span><h2>${filters?'Không có cơ hội khớp bộ lọc':state.view==='interested'?'Chưa có cơ hội được đánh dấu':'Chưa có cơ hội trong mục này'}</h2><p>${filters?'Thử một từ khoá khác hoặc mở rộng bộ lọc.':state.view==='tracking'?'Chọn một job và cập nhật trạng thái ở phần chi tiết.':'Mở shortlist và chọn Quan tâm với công việc bạn muốn tìm hiểu thêm.'}</p><button class="button primary" ${filters?'data-clear-filters':'data-nav="shortlist"'}>${filters?'Xoá bộ lọc':'Xem shortlist'}</button></div>`;
+}
+function infoSection(title,text,cls=''){return text?`<section class="detail-section ${cls}"><h3>${title}</h3><p>${esc(text)}</p></section>`:'';}
+function reviewBody(j){
+ const scoreLine=j.fit_score!==null&&j.fit_score!==undefined?`Điểm phù hợp: ${j.fit_score}% · Shortlist: ${j.in_shortlist?'Có':'Không'}${j.uncertainty?` · Chưa chắc chắn: ${j.uncertainty}`:''}`:'Chưa chấm điểm';
+ const applyHref=url(j.application_url||j.source_url);
+ const sourceHref=url(j.source_url);
+ return `${infoSection('Đánh giá tổng quan',scoreLine)}${infoSection('Lý do chọn / loại',j.fit_reason,'fit-section')}${infoSection('Tiêu chí công bố',j.published_criteria)}${infoSection('Nhận định của Expert',j.expert_assessment)}${infoSection('Thông tin còn thiếu / Cần làm rõ',j.required_gaps)}${infoSection('Hồ sơ & Kết luận Reviewer',j.package_status?`Trạng thái: ${j.package_status}${j.review_rounds?` (${j.review_rounds} vòng)`:''}${j.reviewer_verdict?` — ${j.reviewer_verdict}`:''}${j.package_dir?` · Thư mục: ${j.package_dir}`:''}`:'')}<section class="detail-section source-section"><h3>${icon('info')} Phương thức & link nộp</h3><span class="status-line">${esc(j.posting_status||availabilityLabels[j.current_availability]||'Chưa xác minh')} · ${dateLabel(j.checked_date)}</span><p>Phương thức: ${esc(j.application_method||'Xem JD')}</p><p>${applyHref!=='#'?`<a class="text-link" href="${applyHref}" target="_blank" rel="noopener noreferrer">Mở link nộp hồ sơ ${icon('arrow')}</a>`:'Chưa có link nộp trực tiếp.'}${sourceHref!=='#'?` · <a class="text-link" href="${sourceHref}" target="_blank" rel="noopener noreferrer">Đọc JD gốc ${icon('arrow')}</a>`:''}</p><p class="small-copy">${esc(j.source_note)}</p></section>`;
+}
+function evidenceBody(j){return `<section class="detail-section"><h3>Bằng chứng từ CV của bạn</h3><p class="small-copy">Trích từ hồ sơ đã xác nhận. Kỹ năng chưa được chứng minh vẫn để riêng trong phần đánh giá.</p>${j.cv_evidence.length?j.cv_evidence.map(e=>`<div class="evidence"><span>${icon('check')} CV evidence</span><p>${esc(e.quote)}</p><code>${esc(e.pointer)}</code></div>`).join(''):'<div class="inline-empty">Tin này chưa có đối chiếu chi tiết với CV.</div>'}</section>${j.jd_quote?`<section class="detail-section"><h3>Yêu cầu được đối chiếu</h3><blockquote>${esc(j.jd_quote)}</blockquote><a class="text-link" href="${url(j.source_url)}" target="_blank" rel="noopener noreferrer">Đọc JD gốc ${icon('arrow')}</a></section>`:''}`;}
+function notesBody(j){const events=state.data.history.filter(e=>e.job_uid===j.job_uid).slice(0,5);return `<section class="detail-section"><h3>Ghi chú của bạn</h3><p class="small-copy">Lưu điều bạn quan tâm, câu hỏi cho nhà tuyển dụng hoặc bước tiếp theo.</p><textarea id="job-notes" aria-label="Ghi chú của bạn" maxlength="10000" rows="7" placeholder="Ví dụ: muốn tìm hiểu thêm về nhóm nghiên cứu…">${esc(draftFor(j))}</textarea><div class="note-actions"><span id="draft-status" class="small-copy">${hasDraft(j)?'Có bản nháp chưa lưu':'Ghi chú đã lưu'}</span><button id="save-notes" class="button primary" ${state.saving?'disabled':''}>Lưu ghi chú</button></div></section><section class="detail-section"><h3>Lịch sử của cơ hội này</h3>${events.length?events.map(e=>historyItem(e,false)).join(''):'<div class="inline-empty">Chưa có thay đổi. Lựa chọn đầu tiên của bạn sẽ xuất hiện ở đây.</div>'}</section>`;}
+export function renderDetail(){
+ const panel=document.getElementById('job-detail'),j=state.data.jobs.find(j=>j.job_uid===state.selected);
+ panel.classList.toggle('mobile-open',state.mobileDetail&&!!j);
+ document.body.classList.toggle('detail-is-open',state.mobileDetail&&!!j);
+ if(!j){panel.innerHTML=`<div class="detail-placeholder">${icon('book')}<p>Chi tiết và bằng chứng sẽ xuất hiện khi bạn chọn một cơ hội.</p></div>`;return;}
+ const due=deadline(j),status=j.application_status||'';
+ panel.innerHTML=`<div class="detail-head"><div class="detail-overline"><span>CHI TIẾT CƠ HỘI</span><button class="icon-button mobile-close" data-close-detail aria-label="Đóng chi tiết">${icon('close')}</button><a class="icon-button" href="${url(j.source_url)}" target="_blank" rel="noopener noreferrer" aria-label="Mở JD gốc">${icon('arrow')}</a></div><div class="detail-company"><span class="employer-logo ${brandClass(j.employer)}">${esc(initial(j.employer))}</span><div><strong>${esc(j.employer)}</strong><span>${esc(j.country)}</span></div></div><h2>${esc(j.title)}</h2><div class="detail-subline"><span>${esc(j.role_type)}</span><span class="deadline ${due.cls}">${due.label}</span></div><div class="tracking-field"><label for="application-status">Tiến trình của bạn</label><select id="application-status" ${state.saving?'disabled':''}>${state.data.application_statuses.map(s=>`<option value="${esc(s)}" ${status===s?'selected':''}>${esc(s||'Chưa cập nhật')}</option>`).join('')}</select></div></div><div class="detail-tabs" role="tablist" aria-label="Nội dung chi tiết">${[['review','Đánh giá'],['evidence','Bằng chứng CV'],['notes',hasDraft(j)?'Ghi chú •':'Ghi chú']].map(([t,label])=>`<button role="tab" aria-selected="${state.detailTab===t}" class="${state.detailTab===t?'active':''}" data-tab="${t}">${label}</button>`).join('')}</div><div class="detail-body" role="tabpanel">${state.detailTab==='review'?reviewBody(j):state.detailTab==='evidence'?evidenceBody(j):notesBody(j)}</div><div class="detail-actions"><span class="action-label">Bạn nghĩ sao về cơ hội này?</span><div class="decision-buttons">${[['Quan tâm','heart'],['Để sau','clock'],['Bỏ qua','close']].map(([v,i])=>`<button class="decision-button ${v==='Quan tâm'?'interested':''} ${j.decision===v?'chosen':''}" data-decision="${v}" aria-pressed="${j.decision===v}" ${state.saving?'disabled':''}>${icon(i)}${v}</button>`).join('')}</div><div class="detail-links"><span class="saved-hint">${icon('check')} Lưu cùng bảng Excel</span>${j.decision?'<button class="text-button" data-decision="">Xoá lựa chọn</button>':''}</div></div>`;
+}
+function historyItem(event,withTitle=true){
+ const job=state.data.jobs.find(j=>j.job_uid===event.job_uid),fields={decision:'Lựa chọn',comments:'Ghi chú',application_status:'Tiến trình'};
+ const changes=Object.entries(fields).filter(([key])=>event.before?.[key]!==event.after?.[key]).map(([key,label])=>`${label}: ${esc(event.after?.[key]?String(event.after[key]).slice(0,240):'Đã xoá')}`);
+ return `<article class="history-item"><span class="history-dot"></span><div>${withTitle?`<strong>${esc(job?.employer||'Cơ hội đã lưu')}</strong><p class="history-job">${esc(job?.title||event.job_uid)}</p>`:''}<p>${changes.join('<br>')}</p><span class="history-time">${dateLabel(event.at)} · ${event.source==='Local dashboard'?'Dashboard':'Excel'}</span></div></article>`;
+}
+export function renderActivity(){
+ const r=state.data.run;
+ document.getElementById('activity-view').innerHTML=`<div class="activity-grid"><section class="surface"><div class="section-title">${icon('spark')}<h2>Đợt tìm kiếm gần nhất</h2><span class="tag positive">Đã có kết quả</span></div><dl class="run-details"><div><dt>Ngày đối chiếu nguồn</dt><dd>${dateLabel(state.data.source_review_date)}</dd></div><div><dt>Cơ hội được review</dt><dd>${esc(r.reviewed_candidates??21)}</dd></div><div><dt>Shortlist hiện tại</dt><dd>${state.data.stats.shortlist} cơ hội · ${state.data.stats.countries} quốc gia</dd></div><div><dt>Completion API trong lần xuất gần nhất</dt><dd>${esc(r.api_completion_calls??0)}</dd></div><div><dt>Quota gateway trong lần xuất gần nhất</dt><dd>${esc(r.gateway_quota_this_run??0)}</dd></div></dl><div class="quiet-note">Làm mới dashboard đọc lại dữ liệu đã lưu. Ngày kiểm tra job không tự thay đổi.</div></section><section class="surface"><div class="section-title">${icon('clock')}<h2>Chi phí & dữ liệu</h2></div><div class="cost-value">${esc(r.historical_known_quota??0.16654)}<small>quota đã ghi nhận trong lịch sử</small></div><p class="small-copy">Tổng lịch sử chưa đầy đủ: matching_9 thiếu usage. Phí công cụ/thuê bao chưa có số liệu.</p><div class="data-connection"><span class="connection-dot"></span><div><strong>Excel · dữ liệu chung</strong><span>Quyết định, ghi chú và trạng thái được lưu khi bạn thao tác.</span></div></div><div class="data-connection"><span class="connection-dot neutral"></span><div><strong>Google Sheets · chưa kết nối online</strong><span>Có bản xuất cùng dữ liệu; chưa đồng bộ hai chiều.</span></div></div></section></div><section class="surface history-surface"><div class="section-title">${icon('clock')}<h2>Lịch sử lựa chọn</h2><span class="subtle-count">${state.data.history.length} cập nhật</span></div>${state.data.history.length?state.data.history.slice(0,60).map(e=>historyItem(e)).join(''):'<div class="activity-empty"><span class="empty-icon">'+icon('heart')+'</span><h3>Hành trình bắt đầu từ một lựa chọn</h3><p>Khi bạn đánh dấu cơ hội hoặc lưu ghi chú, lịch sử sẽ xuất hiện ở đây.</p><button class="button outline" data-nav="shortlist">Mở shortlist</button></div>'}</section>`;
+}
+export function render({filters=true}={}){
+ if(!state.data)return;
+ renderNavigation();renderOverview();
+ document.getElementById('overview').hidden=state.view==='agent';
+ document.getElementById('agent-view').hidden=state.view!=='agent';
+ document.getElementById('jobs-view').hidden=['activity','agent'].includes(state.view);
+ document.getElementById('activity-view').hidden=state.view!=='activity';
+ if(state.view==='agent')renderAgent();else if(state.view==='activity')renderActivity();else{if(filters)renderFilters();renderList();renderDetail();}
+}

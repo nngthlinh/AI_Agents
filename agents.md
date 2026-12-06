@@ -1,0 +1,11 @@
+# Quy tắc coding agent
+- Mọi thay đổi phải bám đúng SPEC.md.
+- Coding agent viết code, kiểm thử và chuẩn bị bộ file bàn giao.
+- Toàn bộ logic ứng dụng nằm trong các module .py.
+- Notebook chỉ thiết lập môi trường và gọi code từ các module .py.
+- Không sửa tay .ipynb; chỉ tạo/cập nhật bằng script Python sinh notebook.
+- Chỉ chạy test offline bằng dữ liệu giả lập (mock).
+- - Khi phát triển, coding agent chỉ kiểm thử offline bằng dữ liệu giả lập.
+- Pipeline tìm job và LLM API thật chạy trên Colab khi người dùng chủ động chạy notebook và đáp ứng các bước phê duyệt.
+- Không đọc Secret hoặc sửa cấu hình/CV thật; không tự publish/deploy/push.
+- Kiểm chứng trước bàn giao; báo rõ kết quả test và bước người dùng cần chạy trên Colab.

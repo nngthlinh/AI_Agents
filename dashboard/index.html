@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Job Hunter — Không gian ứng tuyển</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/agent.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Đến danh sách cơ hội</a>
+  <div id="app" class="app-shell">
+    <aside class="sidebar" aria-label="Điều hướng">
+      <a class="brand" href="/"><span class="brand-mark">j<span>h</span></span><span>job hunter<span class="brand-caption">KHÔNG GIAN ỨNG TUYỂN</span></span></a>
+      <div class="workspace"><span class="avatar">J</span><div><strong>Không gian ứng tuyển</strong><span>AI Job Hunter</span></div><span class="online-dot" title="Chạy trên máy"></span></div>
+      <div class="nav-label">CƠ HỘI CỦA BẠN</div>
+      <nav id="navigation"></nav>
+      <div class="sidebar-bottom"><div class="local-label"><span class="online-dot"></span> Đang dùng trên máy của bạn</div><p>Lựa chọn được lưu cùng bảng Excel, sẵn sàng cho lần mở tiếp theo.</p><a href="/api/export.xlsx" class="export-link" id="download-sidebar">Tải bảng Excel <span aria-hidden="true">↗</span></a></div>
+    </aside>
+    <div class="workspace-main">
+      <header class="topbar"><div class="breadcrumb">Không gian ứng tuyển <span>/</span> <strong id="breadcrumb-current">Shortlist</strong></div><div class="top-actions"><span id="save-indicator" class="save-indicator">Dữ liệu đã lưu</span><button id="refresh" class="button subtle" type="button" title="Đọc lại dữ liệu đã lưu, không tìm job mới">Làm mới</button><a class="button outline" href="/api/export.xlsx">Xuất Excel <span aria-hidden="true">↗</span></a></div></header>
+      <main id="main" tabindex="-1">
+        <div id="error-banner" class="error-banner" role="alert" hidden></div>
+        <div id="runtime-banner" class="runtime-banner" role="status" hidden></div>
+        <section class="page-heading"><div><div class="eyebrow" id="page-eyebrow">TỪ CV ĐẾN CƠ HỘI PHÙ HỢP</div><h1 id="page-title">Shortlist của bạn</h1><p id="page-description">Những cơ hội đáng dành thời gian, cùng lý do để bạn cân nhắc.</p></div><div class="snapshot" id="snapshot"></div></section>
+        <section id="overview" class="overview" aria-label="Tổng quan"></section>
+        <section id="jobs-view">
+          <div class="filter-bar"><label class="search-box"><span id="search-icon" aria-hidden="true"></span><input id="search" type="search" placeholder="Tìm vị trí, công ty hoặc kỹ năng…" aria-label="Tìm vị trí, công ty hoặc kỹ năng"><kbd>/</kbd></label><select id="country-filter" aria-label="Lọc quốc gia"><option value="">Mọi quốc gia</option></select><select id="track-filter" aria-label="Lọc hướng nghề"><option value="">Mọi hướng nghề</option><option value="ENGINEERING">Engineering</option><option value="AI_RESEARCH">AI / Research</option></select><select id="type-filter" aria-label="Lọc loại cơ hội"><option value="">Mọi loại cơ hội</option></select></div>
+          <div class="results-toolbar"><div><strong id="result-count">Đang tải dữ liệu…</strong><span class="result-caption" id="result-caption"></span><button id="clear-filters" class="text-button" hidden>Xoá bộ lọc</button></div><label class="sort-label">Sắp xếp <select id="sort" aria-label="Sắp xếp"><option value="priority">Theo ưu tiên</option><option value="deadline">Hạn gần nhất</option><option value="employer">Theo công ty</option></select></label></div>
+          <div class="jobs-layout"><div id="job-list" class="job-list" aria-label="Danh sách cơ hội"><div class="loading-card">Đang mở shortlist của bạn…</div></div><aside id="job-detail" class="detail-panel" aria-label="Chi tiết cơ hội"></aside></div>
+        </section>
+        <section id="activity-view" class="activity-view" hidden></section>
+        <section id="agent-view" hidden aria-label="Nhiệm vụ và hồ sơ ứng tuyển"></section>
+      </main>
+      <footer class="page-footer"><span>Đánh giá của assistant hỗ trợ bạn lựa chọn. Điều kiện chưa rõ luôn được ghi riêng.</span><span>Job Hunter · Local preview</span></footer>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
